@@ -1,17 +1,18 @@
-# Devine pierre, feuille ou ciseau des le debut du geste, et joue le coup qui le bat.
-# Lancer d'abord monitor.py dans un autre terminal, puis : python anticiper.py
-# Pour jouer : poing ferme, secoue le poing (1, 2, 3), puis fais ton geste et garde-le.
+"""Devine pierre, feuille ou ciseau des le debut du geste, et joue le coup qui le bat (version terminal).
+
+    python monitor.py            (dans un autre terminal)
+    python -m pfc.anticiper
+
+Pour jouer : poing ferme, secoue le poing (1, 2, 3), puis fais ton geste et garde-le.
+"""
 import math
 from collections import deque
 
-from pierre_feuille_ciseau import GESTES, doigts, modele, reconnaitre
 from smart_glove import GloveClient
 
-BAT = {"PIERRE": "FEUILLE", "FEUILLE": "CISEAU", "CISEAU": "PIERRE"}
-POING = 0.7             # flexion moyenne au-dessus de laquelle la main est un poing
+from .gestes import BAT, OUVERTURE, doigts, est_poing, feuille_ou_ciseau, modeles, ouverture, reconnaitre
+
 SECOUSSE = 80           # degres par seconde : le poing est secoue
-OUVERTURE = 0.15        # l'index et le majeur se sont ouverts d'autant : le geste commence
-RAPPORT_CISEAU = 0.55   # annulaire et auriculaire s'ouvrent nettement moins : ciseau
 CALME = 25              # degres par seconde : le poing ne bouge plus
 MESURES_CALMES = 4      # poing immobile aussi longtemps sans s'ouvrir : pierre (0,16 s)
 VERIFICATION = 0.6      # secondes avant de regarder le vrai geste
@@ -40,16 +41,14 @@ class Anticipation:
             return "reel", devine, reconnaitre(main, self.modeles)
 
         if self.poing is None:                          # on attend un poing qu'on secoue
-            if min(main) > POING - 0.1 and sum(main) / 4 > POING \
-                    and sum(v > SECOUSSE for v in self.vitesses) >= 4:
+            if est_poing(main) and sum(v > SECOUSSE for v in self.vitesses) >= 4:
                 self.poing, self.calmes = main, 0
                 return ("pret",)
             return None
 
-        ouverture = [p - m for p, m in zip(self.poing, main)]
-        avant, arriere = (ouverture[0] + ouverture[1]) / 2, (ouverture[2] + ouverture[3]) / 2
+        avant, arriere = ouverture(self.poing, main)
         if avant > OUVERTURE:
-            return self.deviner("CISEAU" if arriere < RAPPORT_CISEAU * avant else "FEUILLE", heure)
+            return self.deviner(feuille_ou_ciseau(avant, arriere), heure)
         self.calmes = self.calmes + 1 if vitesse < CALME else 0
         if self.calmes >= MESURES_CALMES:
             return self.deviner("PIERRE", heure)
@@ -61,7 +60,7 @@ class Anticipation:
 
 
 def main():
-    anticipation = Anticipation({nom: modele(fichier) for nom, fichier in GESTES.items()})
+    anticipation = Anticipation(modeles())
     gant = GloveClient()
     bons = total = 0
     print("Ferme le poing, secoue-le, puis joue (Ctrl + C pour arreter)", flush=True)

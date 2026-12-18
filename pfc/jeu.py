@@ -1,5 +1,8 @@
-# Pierre, feuille, ciseau contre l'ordinateur, dans le navigateur : http://127.0.0.1:5052
-# Lancer d'abord monitor.py dans un autre terminal, puis : python jeu.py
+"""Pierre, feuille, ciseau contre l'ordinateur, dans le navigateur : http://127.0.0.1:5052
+
+    python monitor.py            (dans un autre terminal)
+    python -m pfc
+"""
 import json
 import logging
 import os
@@ -12,18 +15,17 @@ from statistics import median
 
 from flask import Flask, Response, jsonify, send_from_directory
 
-from pierre_feuille_ciseau import DOSSIER, GESTES, doigts, modele, reconnaitre
 from smart_glove import GloveClient
 
+from .gestes import (BAT, DONNEES, GESTES, OUVERTURE, RACINE, doigts, est_poing, feuille_ou_ciseau, modeles,
+                     ouverture, reconnaitre)
+
 PORT = 5052
-WEB = os.path.join(DOSSIER, "smart_glove", "web")       # la main 3D et le style du moniteur
-BAT = {"PIERRE": "FEUILLE", "FEUILLE": "CISEAU", "CISEAU": "PIERRE"}    # BAT[x] : le geste qui bat x
-POING = 0.7             # flexion moyenne au-dessus de laquelle la main est un poing
+ICI = os.path.dirname(os.path.abspath(__file__))        # jeu.html
+WEB = os.path.join(RACINE, "smart_glove", "web")        # la main 3D et le style du moniteur
 MESURES_POING = 12      # poing tenu aussi longtemps (0,5 s) : la manche commence
 BATTEMENT = 0.6         # secondes entre 1, 2, 3 et JOUE
 MARGE = 0.35            # on accepte un geste commence un peu avant JOUE
-OUVERTURE = 0.15        # l'index et le majeur se sont ouverts d'autant : le geste commence
-RAPPORT_CISEAU = 0.55   # annulaire et auriculaire s'ouvrent nettement moins : ciseau
 DELAI_PIERRE = 0.6      # toujours ferme aussi longtemps apres JOUE : pierre
 VERROU = 0.16           # ton geste est fige aussi vite apres le debut ; l'ordinateur ne montre son coup qu'ensuite
 VERROU_MAX = 0.5        # limite pour un geste lent, pas encore reconnaissable
@@ -82,8 +84,7 @@ class Partie:
         getattr(self, "phase_" + self.phase)(main, heure)
 
     def phase_attente(self, main, heure):
-        ferme = min(main) > POING - 0.1 and sum(main) / 4 > POING
-        self.poings = self.poings + [main] if ferme else []
+        self.poings = self.poings + [main] if est_poing(main) else []
         if len(self.poings) >= MESURES_POING:
             self.phase, self.debut, self.temps = "compte", heure, 1
             self.choix = random.choice(list(GESTES))         # ne sert qu'en mode honnete
@@ -93,13 +94,12 @@ class Partie:
         self.temps = min(4, int(ecoule / BATTEMENT) + 1)     # 1, 2, 3, puis 4 = JOUE
         joue = 3 * BATTEMENT
         poing = [median(c) for c in zip(*self.poings)]
-        ouverture = [p - m for p, m in zip(poing, main)]
-        avant, arriere = (ouverture[0] + ouverture[1]) / 2, (ouverture[2] + ouverture[3]) / 2
+        avant, arriere = ouverture(poing, main)
         if max(avant, arriere) > OUVERTURE:
             if ecoule < joue - MARGE:
                 self.terminer(heure, "Trop tôt ! Attends « JOUE ».")
             elif avant > OUVERTURE:
-                self.prevoir("CISEAU" if arriere < RAPPORT_CISEAU * avant else "FEUILLE", heure)
+                self.prevoir(feuille_ou_ciseau(avant, arriere), heure)
         elif ecoule > joue + DELAI_PIERRE:
             self.prevoir("PIERRE", heure)
         elif ecoule < joue - MARGE:
@@ -199,7 +199,7 @@ def creer_app(partie, etat, verrou):
 
     @app.route("/")
     def page():
-        return send_from_directory(DOSSIER, "jeu.html")
+        return send_from_directory(ICI, "jeu.html")
 
     @app.route("/web/<path:nom>")
     def web(nom):
@@ -231,21 +231,22 @@ def creer_app(partie, etat, verrou):
     return app
 
 
-def main():
+def main(ouvrir=True):
     with socket.socket() as s:
         if s.connect_ex(("127.0.0.1", PORT)) == 0:
             print("Le jeu tourne deja dans une autre fenetre : http://127.0.0.1:%d" % PORT)
             return
-    manquants = [f for f in GESTES.values() if not os.path.exists(os.path.join(DOSSIER, f))]
+    manquants = [f for f in GESTES.values() if not os.path.exists(os.path.join(DONNEES, f))]
     if manquants:
         print("Il manque les enregistrements : " + ", ".join(manquants))
         return
-    partie = Partie({nom: modele(f) for nom, f in GESTES.items()})
+    partie = Partie(modeles())
     etat, verrou = {"connecte": False, "gant": None}, threading.Lock()
     threading.Thread(target=lire_gant, args=(partie, etat, verrou), daemon=True).start()
     adresse = "http://127.0.0.1:%d" % PORT
     print("Jeu : %s   (Ctrl + C pour arreter)" % adresse)
-    threading.Timer(1.0, webbrowser.open, [adresse]).start()
+    if ouvrir:
+        threading.Timer(1.0, webbrowser.open, [adresse]).start()
     creer_app(partie, etat, verrou).run(host="127.0.0.1", port=PORT, threaded=True)
 
 

@@ -1,5 +1,57 @@
 # Smart glove control
 
+## Pierre, feuille, ciseau (hackathon)
+
+Un jeu de pierre-feuille-ciseau contre l'ordinateur, joué avec le gant. L'ordinateur reconnaît ton geste
+**dès qu'il commence**. En mode « triche », il joue donc le coup qui te bat avant que ta main ait fini de
+s'ouvrir. En mode « honnête », il joue au hasard. Quelques signes spéciaux déclenchent des animations : doigt
+d'honneur, pistolet (index seul) et rock (index et auriculaire).
+
+Lancement rapide sous Linux / macOS (crée `.venv` et installe les dépendances la première fois) :
+
+```
+./lancer.sh              # gant branché en USB
+./lancer.sh --simulate   # sans gant, avec des données inventées
+```
+
+Le jeu s'ouvre dans le navigateur sur http://127.0.0.1:5052 (le moniteur du gant est sur http://127.0.0.1:5050).
+Calibre d'abord le gant dans la page du moniteur (voir « Calibrer » plus bas).
+
+Pour jouer : ferme le poing et garde-le fermé. Le compte « 1, 2, 3 » démarre, puis fais ton geste à « JOUE ».
+
+À la main, ou sous Windows, lance-les dans deux terminaux :
+
+```
+python monitor.py        # terminal 1
+python -m pfc            # terminal 2 : le jeu dans le navigateur
+```
+
+Autres outils, dans le terminal (le moniteur doit tourner) :
+
+```
+python -m pfc.gestes       # affiche en direct le geste reconnu
+python -m pfc.anticiper    # secoue le poing, joue : il annonce ton geste dès son début
+```
+
+| Fichier | Contenu |
+|---|---|
+| `pfc/gestes.py` | reconnaissance des gestes : compare les doigts à des modèles tirés des enregistrements |
+| `pfc/jeu.py`, `pfc/jeu.html` | le jeu : règles, serveur web (Flask, flux SSE) et page 3D |
+| `pfc/anticiper.py` | version terminal de l'anticipation |
+| `donnees/pierre.jsonl`, `feuille.jsonl`, `ciseau.jsonl` | gestes de référence, enregistrés avec `example_record.py` |
+| `donnees/vers_pierre.jsonl`, `vers_feuille.jsonl` | enregistrements de manches complètes (poing, puis geste), utiles pour régler les seuils |
+
+Les seuils (poing, ouverture, ciseau, délais) sont des constantes en haut de `pfc/gestes.py` et `pfc/jeu.py`.
+Si la reconnaissance marche mal avec un autre gant ou une autre main, réenregistre les trois gestes de référence :
+
+```
+python example_record.py donnees/pierre.jsonl 5
+```
+
+---
+
+Ce qui suit est la documentation du gant, fournie avec le code de départ.
+
 Lire le gant intelligent depuis Python : quatre capteurs de flexion (index, majeur, annulaire, auriculaire) et une
 centrale inertielle (accéléromètre et gyroscope) sur le dos de la main, lus par un Arduino Uno branché en USB.
 
