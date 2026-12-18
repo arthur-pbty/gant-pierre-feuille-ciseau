@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/arthur-pbty/gant-pierre-feuille-ciseau/actions/workflows/ci.yml/badge.svg)](https://github.com/arthur-pbty/gant-pierre-feuille-ciseau/actions/workflows/ci.yml)
 
+**Project page, with videos: [gant.arthurp.fr](https://gant.arthurp.fr/en/)** (in French: [gant.arthurp.fr](https://gant.arthurp.fr/))
+
 A rock-paper-scissors game played with a **flex-sensor glove**, against a computer that reads your hand **while it is
 still opening**: it recognises your move once your fingers have opened about 15 % of the way, and answers with the move that
 beats it before your fingers reach their final position.
