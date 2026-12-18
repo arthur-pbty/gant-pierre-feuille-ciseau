@@ -6,7 +6,22 @@ A rock-paper-scissors game played with a **flex-sensor glove**, against a comput
 still opening**: it recognises your move once your fingers have opened about 15 % of the way, and answers with the move that
 beats it before your fingers reach their final position.
 
-Built in one day at a hackathon (December 2026). The game interface is in French.
+Built in one day at the **IUT de Bordeaux hackathon** (December 2026). The game interface is in French.
+
+<p align="center"><img src="docs/media/partie.gif" width="760" alt="Three rounds: the computer answers scissors to paper, rock to scissors, paper to rock"></p>
+
+<table>
+  <tr>
+    <td><img src="docs/media/gant-porte.jpg" alt="The glove worn: four flex sensors and the electronics on the back of the hand"></td>
+    <td><img src="docs/media/main-3d.gif" alt="The 3D hand on screen follows the real hand"></td>
+    <td><img src="docs/media/kit.jpg" alt="The parts of the glove before assembly"></td>
+  </tr>
+  <tr>
+    <td align="center">The glove: four flex sensors and an IMU</td>
+    <td align="center">The 3D hand follows yours</td>
+    <td align="center">The kit before assembly</td>
+  </tr>
+</table>
 
 ## How it works
 
@@ -40,6 +55,8 @@ A second mode, *Au hasard*, makes the computer play randomly, for a fair game.
 IMU. Making the "rock on" sign (🤘) starts a short concert: fire, spotlights, guitars, and music synthesised
 on the fly with the Web Audio API (no audio files).
 
+<p align="center"><img src="docs/media/rock.gif" width="520" alt="The rock sign starts a concert on screen"></p>
+
 ## Running it
 
 You need Python 3.9 or newer. With the glove plugged in over USB (on Linux, your user needs access to the serial port:
@@ -50,8 +67,8 @@ group `dialout` on Debian/Ubuntu, `uucp` on Arch):
 ./lancer.sh --simulate   # no glove: made-up sensor readings
 ```
 
-The game opens at http://127.0.0.1:5052, the glove monitor at http://127.0.0.1:5050. Calibrate the glove once in the
-monitor page (hand flat → *Record flat hand*, fist → *Record fist*).
+The game opens at http://127.0.0.1:5052, the glove monitor at http://127.0.0.1:5050. Calibrate the glove once, from
+the *Calibrage* section of the game page: hand flat → *Main ouverte*, tight fist → *Main fermée*.
 
 To play: close your fist and keep it closed, the countdown starts; make your move on "JOUE !".
 
@@ -99,7 +116,7 @@ python -m pfc.evaluer
 
 ## Credits
 
-* Game (`pfc/`), recordings and tuning: **Arthur Puechberty** and **Amine Jebali**, during the hackathon.
+* Game (`pfc/`), recordings and tuning: **Arthur Puechberty** and **Amine Jebali**, during the IUT de Bordeaux hackathon.
 * Starter kit provided by the hackathon, by **Grégoire Passault**: the glove (hardware, STL parts, Arduino firmware),
   the `smart_glove` Python library and glove monitor, and the 3D hand model. Its documentation is in
   [`docs/gant.md`](docs/gant.md).

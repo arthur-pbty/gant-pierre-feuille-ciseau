@@ -28,3 +28,4 @@ button:focus-visible { outline: 2px solid #c2185b; outline-offset: 2px; }
   #compte { top: 4%; font-size: 48px; }
   .panel { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; max-height: 44%; }
 }
+.a-faire { color: #c2185b; font-weight: 600; }

@@ -301,6 +301,9 @@
     texte("annonce", annonce); texte("detail", detail);
     $("dot").className = "dot" + (e.connecte ? " live" : "");
     texte("rate", e.connecte && e.gant && e.gant.rate ? e.gant.rate + " Hz" : "");
+    const calibre = e.connecte && e.gant ? e.gant.calibrated : null;
+    texte("etat-calibrage", calibre === true ? "fait" : calibre === false ? "à faire" : "");
+    $("etat-calibrage").className = calibre === false ? "a-faire" : "";
     e.main.forEach((v, i) => { lignes[i].plein.style.width = v * 100 + "%"; lignes[i].valeur.textContent = v.toFixed(2); });
     texte("manches", e.manches); texte("egalites", e.score.egalite); texte("rocks", e.rocks); texte("devines", `${e.devines} sur ${e.manches}`);
     for (const m of ["triche", "honnete"]) $(m).setAttribute("aria-pressed", e.mode === m);
@@ -331,6 +334,12 @@
   flux.onerror = () => { $("dot").className = "dot"; texte("annonce", "Le jeu est arrêté."); texte("detail", "Relance python -m pfc : la page se reconnectera toute seule."); };
   for (const m of ["triche", "honnete"]) $(m).addEventListener("click", () => fetch("/mode/" + m, { method: "POST" }));
   $("zero").addEventListener("click", () => fetch("/zero", { method: "POST" }));
+  for (const nom of ["flat", "fist"]) $("calibrer-" + nom).addEventListener("click", async () => {
+    let message;
+    try { message = (await (await fetch("/calibrer/" + nom, { method: "POST" })).json()).message; }
+    catch { message = "Le jeu ne répond pas."; }
+    texte("msg-calibrage", message);
+  });
   $("son").addEventListener("click", () => {                    // un navigateur n'autorise le son qu'apres un clic
     audio = audio || new (window.AudioContext || window.webkitAudioContext)();
     audio.resume();

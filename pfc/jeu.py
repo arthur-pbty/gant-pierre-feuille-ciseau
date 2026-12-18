@@ -10,6 +10,8 @@ import random
 import socket
 import threading
 import time
+import urllib.error
+import urllib.request
 import webbrowser
 from statistics import median
 
@@ -20,6 +22,7 @@ from smart_glove import GloveClient
 from .gestes import BAT, DONNEES, GESTES, OUVERTURE, RACINE, doigts, est_poing, feuille_ou_ciseau, modeles, ouverture, reconnaitre
 
 PORT = 5052
+MONITEUR = "http://127.0.0.1:5050"                     # monitor.py : la calibration se fait chez lui
 PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")     # index.html, jeu.css, jeu.js
 WEB = os.path.join(RACINE, "smart_glove", "web")        # la main 3D et le style du moniteur
 MESURES_POING = 12      # poing tenu aussi longtemps (0,5 s) : la manche commence
@@ -178,7 +181,7 @@ def lire_gant(partie, etat, verrou):
             continue
         with verrou:
             etat["connecte"] = True
-            etat["gant"] = {k: state[k] for k in ("quaternion", "rate", "flex") if k in state}
+            etat["gant"] = {k: state[k] for k in ("quaternion", "rate", "flex", "calibrated") if k in state}
             partie.mesure(state)
 
 
@@ -218,6 +221,23 @@ def creer_app(partie, etat, verrou):
             partie.mode = nom
             partie.remise_a_zero()
         return jsonify(ok=True)
+
+    @app.route("/calibrer/<nom>", methods=["POST"])
+    def calibrer(nom):
+        """Main a plat (flat) ou poing (fist) : transmis au moniteur, qui enregistre calibration.json."""
+        if nom not in ("flat", "fist"):
+            return jsonify(ok=False, message="Commande inconnue."), 404
+        try:
+            requete = urllib.request.Request(f"{MONITEUR}/api/command/{nom}", method="POST")
+            with urllib.request.urlopen(requete, timeout=2) as reponse:
+                ok = json.load(reponse)["ok"]
+        except urllib.error.HTTPError as erreur:        # le moniteur refuse (409), par exemple gant debranche
+            ok = json.load(erreur)["ok"]
+        except (urllib.error.URLError, OSError):
+            return jsonify(ok=False, message="Le moniteur ne répond pas : lance python monitor.py."), 502
+        message = {"flat": "Main ouverte enregistrée.", "fist": "Poing enregistré."}[nom] if ok else \
+            "Le moniteur a refusé : vérifie que le gant est branché."
+        return jsonify(ok=ok, message=message), 200 if ok else 409
 
     @app.route("/zero", methods=["POST"])
     def zero():
