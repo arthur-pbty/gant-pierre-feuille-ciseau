@@ -129,8 +129,9 @@
   const effets = {};
   effets.rock = {
     debut() { ecrire("ROCK'N'ROLL !", "#c62828"); concert.visible = true; },
-    image(s) {
-      const FIN = 8, k = cran(s / 0.35) * (1 - cran((s - FIN + 0.5) / 0.45)), temps = s * Math.PI * 2 * 2.5 / 2;       // 150 battements par minute
+    // s : secondes depuis le debut ; fin : de 0 a 1 pendant la sortie, une fois le signe lache
+    image(s, fin) {
+      const k = cran(s / 0.35) * (1 - fin), temps = s * Math.PI * 2 * 2.5 / 2;       // 150 battements par minute
       eclairer(k);
       const tete = calme ? 0 : Math.abs(Math.sin(temps)) * k;                             // les deux mains secouent la tete
       toi.plier(CORNES, 0.5); ordi.plier(CORNES, 0.5);
@@ -147,7 +148,7 @@
       faisceaux.forEach((g, i) => { g.rotation.set(0.35, 0, calme ? (i - 1.5) * -0.15 : 0.5 * Math.sin(s * 1.5 + i * 1.6)); g.children[0].material.opacity = 0.17 * k; });
       // deux grandes guitares arrivent en tournoyant, puis jouent en rythme
       guitares.forEach((g, i) => {
-        const cote = i ? 1 : -1, entree = ressort((s - 0.25 - i * 0.2) / 0.7), sortie = cran((s - FIN + 0.6) / 0.5);
+        const cote = i ? 1 : -1, entree = ressort((s - 0.25 - i * 0.2) / 0.7), sortie = fin;
         g.visible = s > 0.25 + i * 0.2;
         g.position.set(cote * (105 + 520 * (1 - entree)), 62 + 14 * tete + 620 * sortie * sortie, -150);
         g.rotation.set(-0.6, 0, cote * -0.5 + (1 - entree) * cote * 7 + (calme ? 0 : cote * 0.16 * Math.sin(temps)));
@@ -160,7 +161,8 @@
       return calme ? 0 : 5 * tete;
     },
   };
-  let effet = null, effetDebut = 0, effetNumero = 0;
+  const SORTIE = 0.45;                                                 // secondes de fondu quand le signe est lache
+  let effet = null, effetDebut = 0, effetFin = null, effetNumero = 0;
 
   // ---------- son : fabrique ici, sans fichier (un riff de guitare, une batterie et une foule qui crie)
   let audio = null, sonActif = false;
@@ -186,13 +188,33 @@
       o.start(d); vib.start(d); o.stop(d + 3.05); vib.stop(d + 3.05);
     }
   }
-  function bande(ctx, t0, nom) {
-    const limite = ctx.createDynamicsCompressor(), volume = ctx.createGain();
+  // le riff (6,4 s) est rejoue tant que le signe est tenu, puis coupe en fondu
+  const RIFF_DUREE = 32 * 0.2;
+  let son = null;
+  function demarrerSon(nom) {
+    if (!sonActif || nom !== "rock") return;
+    const limite = audio.createDynamicsCompressor(), volume = audio.createGain();
     limite.threshold.value = -12; limite.ratio.value = 12; volume.gain.value = 0.62;
-    limite.connect(volume); volume.connect(ctx.destination);
-    if (nom === "rock") concerter(ctx, limite, t0);
+    limite.connect(volume); volume.connect(audio.destination);
+    const debut = audio.currentTime + 0.02;
+    son = { limite, volume, debut, prochain: debut };
+    entretenirSon();
   }
-  function concerter(ctx, sortie, t0) {                                                // riff original, batterie, puis la foule
+  function entretenirSon() {                                           // programme le tour suivant un peu a l'avance
+    if (!son) return;
+    while (son.prochain < audio.currentTime + 1) {
+      concerter(audio, son.limite, son.prochain, son.prochain === son.debut);
+      son.prochain += RIFF_DUREE;
+    }
+  }
+  function couperSon() {
+    if (!son) return;
+    const volume = son.volume;
+    volume.gain.setTargetAtTime(0, audio.currentTime, SORTIE / 4);
+    setTimeout(() => volume.disconnect(), 2000);
+    son = null;
+  }
+  function concerter(ctx, sortie, t0, premier) {                                       // riff original, batterie ; la foule au premier tour
     const C = 0.2, courbe = new Float32Array(1024); for (let i = 0; i < 1024; i++) courbe[i] = Math.tanh((i / 512 - 1) * 9);
     const entree = ctx.createGain(), sature = ctx.createWaveShaper(), ampli = ctx.createBiquadFilter(), coupe = ctx.createBiquadFilter(), v = ctx.createGain();
     entree.gain.value = 0.5; sature.curve = courbe; sature.oversample = "2x"; ampli.type = "lowpass"; ampli.frequency.value = 3400; coupe.type = "highpass"; coupe.frequency.value = 90; v.gain.value = 0.3;
@@ -210,14 +232,12 @@
     // demi-tons au-dessus du mi grave, et duree en croches
     const RIFF = [[0, 1], [0, 1], [5, 1], [0, 1], [3, 2], [0, 1], [6, 1], [5, 2], [0, 1], [3, 1], [0, 1], [-2, 1], [0, 2]];
     for (let tour = 0; tour < 2; tour++) { let p = tour * 16; for (const [d, l] of RIFF) { accord(t0 + p * C, d, l * C * 0.95); p += l; } }
-    accord(t0 + 32 * C, 0, 1.5);
     for (let i = 0; i < 32; i++) {
       bruit(t0 + i * C, 0.06, 0.16, 7000);
       if (i % 8 === 0 || i % 8 === 3 || i % 8 === 6) note(ctx, sortie, t0 + i * C, "sine", 150, 42, 0.2, 0.75);
       if (i % 4 === 2) bruit(t0 + i * C, 0.2, 0.4, 1200);
     }
-    bruit(t0, 1.2, 0.3, 4500); bruit(t0 + 32 * C, 1.5, 0.35, 4500); note(ctx, sortie, t0 + 32 * C, "sine", 150, 38, 0.35, 0.9);
-    crier(ctx, sortie, t0 + 4.6);
+    if (premier) { bruit(t0, 1.2, 0.3, 4500); crier(ctx, sortie, t0 + 4.6); }    // coup de cymbale, puis la foule
   }
   function note(ctx, sortie, t, forme, de, a, duree, force) {
     const o = ctx.createOscillator(), v = ctx.createGain(); o.type = forme;
@@ -270,10 +290,11 @@
       if (!capPris || (e.phase === "compte" && phase !== "compte")) reprendreCap();
     }
     if (e.phase === "effet" && e.numero !== effetNumero) {
-      ranger(); effetNumero = e.numero; effet = effets[e.effet]; effetDebut = performance.now(); $("cri").style.visibility = "visible";
+      couperSon(); ranger();
+      effetNumero = e.numero; effet = effets[e.effet]; effetDebut = performance.now(); effetFin = null; $("cri").style.visibility = "visible";
       effet.debut(effetDebut);
-      if (sonActif) bande(audio, audio.currentTime + 0.02, e.effet);
-    } else if (e.phase !== "effet" && effet) { effet = null; ranger(); }
+      demarrerSon(e.effet);
+    } else if (e.phase !== "effet" && effet && effetFin === null) { effetFin = performance.now(); couperSon(); }   // signe lache : fondu
     phase = e.phase;
     const fini = e.phase === "resultat", compte = e.phase === "compte" || e.phase === "prevu";
     texte("pts-toi", e.score.toi); texte("pts-ordi", e.score.ordi);
@@ -289,7 +310,7 @@
     else if (e.phase === "attente") { annonce = "Ferme le poing pour lancer la manche."; detail = "Fais ton geste sur « JOUE » et garde-le un instant."; }
     else if (e.phase === "effet") {
       annonce = { rock: "Concert surprise !" }[e.effet];
-      detail = "Le score ne bouge pas.";
+      detail = "Il dure tant que tu gardes le signe. Le score ne bouge pas.";
     }
     else if (compte) annonce = e.temps === 4 ? "Fais ton geste !" : "Garde le poing fermé…";
     else if (e.message) annonce = e.message;
@@ -315,7 +336,12 @@
       toi.base.quaternion.slerp($("suivre").checked && e.connecte ? cap.clone().multiply(q) : neutre, 0.6);
     }
     let secousse = 0;
-    if (effet) { const t = performance.now(); secousse = effet.image((t - effetDebut) / 1000, t); }
+    if (effet) {
+      const t = performance.now(), fin = effetFin === null ? 0 : cran((t - effetFin) / 1000 / SORTIE);
+      secousse = effet.image((t - effetDebut) / 1000, fin);
+      if (effetFin === null) entretenirSon();
+      if (fin >= 1) { effet = null; effetFin = null; ranger(); }
+    }
     else if (e) {
       ordi.plier(e.phase === "resultat" && e.ordi ? POSES[e.ordi] : POSES.PIERRE, 0.5);
       const saut = e.phase === "compte" && e.temps < 4 && !calme ? 55 * Math.abs(Math.sin(t / 600 * Math.PI)) : 0;
@@ -344,6 +370,7 @@
     audio = audio || new (window.AudioContext || window.webkitAudioContext)();
     audio.resume();
     sonActif = !sonActif;
+    if (!sonActif) couperSon();
     $("son").textContent = sonActif ? "Son activé" : "Activer le son"; $("son").setAttribute("aria-pressed", sonActif);
   });
 })();

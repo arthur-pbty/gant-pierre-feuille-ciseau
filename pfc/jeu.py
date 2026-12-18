@@ -32,16 +32,19 @@ DELAI_PIERRE = 0.6      # toujours ferme aussi longtemps apres JOUE : pierre
 VERROU = 0.16           # ton geste est fige aussi vite apres le debut ; l'ordinateur ne montre son coup qu'ensuite
 VERROU_MAX = 0.5        # limite pour un geste lent, pas encore reconnaissable
 SURVEILLANCE = 1.2      # secondes pendant lesquelles on signale un geste change apres coup
-MESURES_SIGNE = 5       # signe rock tenu aussi longtemps (0,2 s) : animation
-DUREES = {"rock": 8.0}  # duree de chaque animation, en secondes
+MESURES_SIGNE = 5       # signe rock tenu (ou lache) aussi longtemps (0,2 s) : l'animation demarre (ou s'arrete)
+SOUPLESSE = 0.1         # une fois l'animation lancee, on accepte une main un peu moins nette
 PAUSE = 2.8             # secondes d'affichage du resultat
 
 
-def signe(main):
-    """Reconnait "rock" (index et auriculaire tendus, majeur et annulaire plies), sinon None."""
+def signe(main, souplesse=0.0):
+    """Reconnait "rock" (index et auriculaire tendus, majeur et annulaire plies), sinon None.
+
+    souplesse relache chaque seuil d'autant : pour garder le signe, il faut moins que pour le commencer.
+    """
     index, majeur, annulaire, auriculaire = main
-    tendus = max(index, auriculaire)
-    if index < 0.4 and auriculaire < 0.45 and majeur - tendus > 0.35 and annulaire - tendus > 0.2:
+    tendus, s = max(index, auriculaire), souplesse
+    if index < 0.4 + s and auriculaire < 0.45 + s and majeur - tendus > 0.35 - s and annulaire - tendus > 0.2 - s:
         return "rock"           # l'annulaire suit un peu l'auriculaire : on lui en demande moins
     return None
 
@@ -152,9 +155,12 @@ class Partie:
         self.attendre()
         self.rocks += vu == "rock"
         self.effet, self.phase, self.debut, self.numero = vu, "effet", heure, self.numero + 1
+        self.hors = 0                                       # mesures de suite sans le signe
 
     def phase_effet(self, main, heure):
-        if heure - self.debut > DUREES[self.effet]:
+        """L'animation dure tant que le signe est tenu."""
+        self.hors = 0 if signe(main, SOUPLESSE) == self.effet else self.hors + 1
+        if self.hors >= MESURES_SIGNE:
             self.attendre()
 
     def vue(self):

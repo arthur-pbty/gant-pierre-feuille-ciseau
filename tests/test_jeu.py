@@ -75,6 +75,29 @@ def test_le_signe_rock_lance_le_concert_sans_toucher_au_score(partie):
     assert partie.manches == 0
 
 
+def test_le_concert_dure_tant_que_le_signe_est_tenu(partie, references):
+    heure, _ = jouer(partie, tenir(ROCK, 20.0))
+    assert partie.phase == "effet"
+    jouer(partie, tenir(references["FEUILLE"], 0.3), heure)
+    assert partie.phase == "attente"
+    assert partie.rocks == 1
+
+
+def test_le_concert_tolere_une_main_un_peu_relachee(partie):
+    heure, _ = jouer(partie, tenir(ROCK, 1.0))
+    jouer(partie, tenir([0.45, 0.85, 0.7, 0.5], 1.0), heure)        # ne lancerait pas le concert, mais le garde
+    assert signe([0.45, 0.85, 0.7, 0.5]) is None
+    assert partie.phase == "effet"
+
+
+def test_une_main_qui_bouge_a_peine_n_arrete_pas_le_concert(partie, references):
+    heure, _ = jouer(partie, tenir(ROCK, 1.0))
+    heure, _ = jouer(partie, tenir(references["FEUILLE"], 0.12), heure)   # 3 mesures seulement
+    jouer(partie, tenir(ROCK, 1.0), heure)
+    assert partie.phase == "effet"
+    assert partie.rocks == 1
+
+
 def test_remise_a_zero(partie, references):
     manche(partie, references, "FEUILLE")
     partie.remise_a_zero()

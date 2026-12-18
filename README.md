@@ -52,7 +52,7 @@ does not wait for the final shape:
 A second mode, *Au hasard*, makes the computer play randomly, for a fair game.
 
 **The rest.** A 3D scene in three.js shows both hands; yours follows the glove, including wrist orientation from the
-IMU. Making the "rock on" sign (🤘) starts a short concert: fire, spotlights, guitars, and music synthesised
+IMU. Holding the "rock on" sign (🤘) starts a concert that lasts as long as the sign is held: fire, spotlights, guitars, and music synthesised
 on the fly with the Web Audio API (no audio files).
 
 <p align="center"><img src="docs/media/rock.gif" width="520" alt="The rock sign starts a concert on screen"></p>
