@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gant-pierre-feuille-ciseau"
+version = "1.0.0"
+description = "Rock-paper-scissors against a computer that reads your hand before you finish your move, with a flex-sensor glove."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "flask>=3.0,<4",
+    "pyserial>=3.5,<4",
+    "pyzmq>=25,<28",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[tool.setuptools.packages.find]
+include = ["pfc*", "smart_glove*"]
+
+[tool.setuptools.package-data]
+"*" = ["*.html", "*.css", "*.js"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py39"
+# smart_glove/ and exemples/ are the hackathon's starter code: kept as provided.
+include = ["pfc/**/*.py", "tests/**/*.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

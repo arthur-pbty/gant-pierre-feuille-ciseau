@@ -17,11 +17,10 @@ from flask import Flask, Response, jsonify, send_from_directory
 
 from smart_glove import GloveClient
 
-from .gestes import (BAT, DONNEES, GESTES, OUVERTURE, RACINE, doigts, est_poing, feuille_ou_ciseau, modeles,
-                     ouverture, reconnaitre)
+from .gestes import BAT, DONNEES, GESTES, OUVERTURE, RACINE, doigts, est_poing, feuille_ou_ciseau, modeles, ouverture, reconnaitre
 
 PORT = 5052
-ICI = os.path.dirname(os.path.abspath(__file__))        # jeu.html
+PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")     # index.html, jeu.css, jeu.js
 WEB = os.path.join(RACINE, "smart_glove", "web")        # la main 3D et le style du moniteur
 MESURES_POING = 12      # poing tenu aussi longtemps (0,5 s) : la manche commence
 BATTEMENT = 0.6         # secondes entre 1, 2, 3 et JOUE
@@ -30,19 +29,16 @@ DELAI_PIERRE = 0.6      # toujours ferme aussi longtemps apres JOUE : pierre
 VERROU = 0.16           # ton geste est fige aussi vite apres le debut ; l'ordinateur ne montre son coup qu'ensuite
 VERROU_MAX = 0.5        # limite pour un geste lent, pas encore reconnaissable
 SURVEILLANCE = 1.2      # secondes pendant lesquelles on signale un geste change apres coup
-MESURES_SIGNE = 5       # doigt d'honneur, pistolet ou rock tenu aussi longtemps (0,2 s) : animation
-DUREES = {"explosion": 5.0, "contre": 5.8, "pistolet": 3.2, "rock": 8.0}     # secondes
+MESURES_SIGNE = 5       # signe rock tenu aussi longtemps (0,2 s) : animation
+DUREES = {"rock": 8.0}  # duree de chaque animation, en secondes
 PAUSE = 2.8             # secondes d'affichage du resultat
 
 
 def signe(main):
-    """Reconnait "honneur" (majeur seul), "pistolet" (index seul), "rock" (index et auriculaire), ou None."""
+    """Reconnait "rock" (index et auriculaire tendus, majeur et annulaire plies), sinon None."""
     index, majeur, annulaire, auriculaire = main
-    if majeur < 0.4 and index - majeur > 0.45 and annulaire - majeur > 0.25 and auriculaire - majeur > 0.35:
-        return "honneur"        # l'annulaire peut se relever un peu : il suit souvent le majeur
-    if index < 0.4 and majeur - index > 0.4 and annulaire - index > 0.4 and auriculaire - index > 0.4:
-        return "pistolet"
-    if index < 0.4 and auriculaire < 0.45 and majeur - max(index, auriculaire) > 0.35 and annulaire - max(index, auriculaire) > 0.2:
+    tendus = max(index, auriculaire)
+    if index < 0.4 and auriculaire < 0.45 and majeur - tendus > 0.35 and annulaire - tendus > 0.2:
         return "rock"           # l'annulaire suit un peu l'auriculaire : on lui en demande moins
     return None
 
@@ -58,7 +54,7 @@ class Partie:
 
     def remise_a_zero(self):
         self.score = {"toi": 0, "ordi": 0, "egalite": 0}
-        self.devines = self.manches = self.honneurs = self.tirs = self.rocks = 0
+        self.devines = self.manches = self.rocks = 0
         self.signe, self.tenu = None, 0                      # signe en cours et mesures de suite
         self.effet, self.numero = None, getattr(self, "numero", 0)      # animation, et son numero d'ordre
         self.attendre()
@@ -79,7 +75,7 @@ class Partie:
         vu = signe(main)
         self.tenu = self.tenu + 1 if vu == self.signe else 1
         self.signe = vu
-        if vu and self.tenu == MESURES_SIGNE and (self.phase != "effet" or vu == self.effet == "pistolet"):
+        if vu and self.tenu == MESURES_SIGNE and self.phase != "effet":
             self.lancer(vu, heure)
         getattr(self, "phase_" + self.phase)(main, heure)
 
@@ -145,20 +141,14 @@ class Partie:
             geste = reconnaitre(main, self.modeles)
             self.suite = self.suite + [geste] if geste not in ("?", self.vrai) else []
             if len(self.suite) >= 5:
-                self.note = "Geste changé après coup : %s compte quand même." % self.vrai.lower()
+                self.note = f"Geste changé après coup : {self.vrai.lower()} compte quand même."
         if ecoule > PAUSE:
             self.attendre()
 
     def lancer(self, vu, heure):
         self.attendre()
-        if vu == "honneur":
-            self.honneurs += 1
-            self.effet = "contre" if self.mode == "triche" else "explosion"
-        else:
-            self.tirs += vu == "pistolet"
-            self.rocks += vu == "rock"
-            self.effet = vu
-        self.phase, self.debut, self.numero = "effet", heure, self.numero + 1
+        self.rocks += vu == "rock"
+        self.effet, self.phase, self.debut, self.numero = vu, "effet", heure, self.numero + 1
 
     def phase_effet(self, main, heure):
         if heure - self.debut > DUREES[self.effet]:
@@ -167,10 +157,13 @@ class Partie:
     def vue(self):
         # Le coup de l'ordinateur n'est envoye a la page qu'une fois ton geste compte : rien a voir avant.
         montre = self.phase == "resultat" and self.vrai is not None
-        return {"phase": self.phase, "temps": self.temps, "main": self.main, "ordi": self.ordi if montre else None, "vrai": self.vrai,
-                "devine": self.devine if montre else None, "gagnant": self.gagnant, "avance": self.avance, "message": self.message, "note": self.note,
-                "mode": self.mode, "score": self.score, "devines": self.devines, "honneurs": self.honneurs,
-                "tirs": self.tirs, "rocks": self.rocks, "effet": self.effet, "numero": self.numero, "manches": self.manches}
+        return {
+            "phase": self.phase, "temps": self.temps, "main": self.main, "mode": self.mode, "message": self.message,
+            "ordi": self.ordi if montre else None, "devine": self.devine if montre else None,
+            "vrai": self.vrai, "gagnant": self.gagnant, "avance": self.avance, "note": self.note,
+            "score": self.score, "manches": self.manches, "devines": self.devines, "rocks": self.rocks,
+            "effet": self.effet, "numero": self.numero,
+        }
 
 
 def lire_gant(partie, etat, verrou):
@@ -199,7 +192,11 @@ def creer_app(partie, etat, verrou):
 
     @app.route("/")
     def page():
-        return send_from_directory(ICI, "jeu.html")
+        return send_from_directory(PAGE, "index.html")
+
+    @app.route("/static/<path:nom>")
+    def statique(nom):
+        return send_from_directory(PAGE, nom)
 
     @app.route("/web/<path:nom>")
     def web(nom):
@@ -209,7 +206,7 @@ def creer_app(partie, etat, verrou):
     def flux():
         def evenements():
             while True:
-                yield "data: %s\n\n" % vue()
+                yield f"data: {vue()}\n\n"
                 time.sleep(1 / 30)
         return Response(evenements(), mimetype="text/event-stream", headers={"Cache-Control": "no-cache"})
 
@@ -234,7 +231,7 @@ def creer_app(partie, etat, verrou):
 def main(ouvrir=True):
     with socket.socket() as s:
         if s.connect_ex(("127.0.0.1", PORT)) == 0:
-            print("Le jeu tourne deja dans une autre fenetre : http://127.0.0.1:%d" % PORT)
+            print(f"Le jeu tourne deja dans une autre fenetre : http://127.0.0.1:{PORT}")
             return
     manquants = [f for f in GESTES.values() if not os.path.exists(os.path.join(DONNEES, f))]
     if manquants:
@@ -243,8 +240,8 @@ def main(ouvrir=True):
     partie = Partie(modeles())
     etat, verrou = {"connecte": False, "gant": None}, threading.Lock()
     threading.Thread(target=lire_gant, args=(partie, etat, verrou), daemon=True).start()
-    adresse = "http://127.0.0.1:%d" % PORT
-    print("Jeu : %s   (Ctrl + C pour arreter)" % adresse)
+    adresse = f"http://127.0.0.1:{PORT}"
+    print(f"Jeu : {adresse}   (Ctrl + C pour arreter)")
     if ouvrir:
         threading.Timer(1.0, webbrowser.open, [adresse]).start()
     creer_app(partie, etat, verrou).run(host="127.0.0.1", port=PORT, threaded=True)

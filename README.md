@@ -1,221 +1,105 @@
-# Smart glove control
+# Rock, paper, scissors… and the computer always wins
 
-## Pierre, feuille, ciseau (hackathon)
+[![CI](https://github.com/arthur-pbty/gant-pierre-feuille-ciseau/actions/workflows/ci.yml/badge.svg)](https://github.com/arthur-pbty/gant-pierre-feuille-ciseau/actions/workflows/ci.yml)
 
-Un jeu de pierre-feuille-ciseau contre l'ordinateur, joué avec le gant. L'ordinateur reconnaît ton geste
-**dès qu'il commence**. En mode « triche », il joue donc le coup qui te bat avant que ta main ait fini de
-s'ouvrir. En mode « honnête », il joue au hasard. Quelques signes spéciaux déclenchent des animations : doigt
-d'honneur, pistolet (index seul) et rock (index et auriculaire).
+A rock-paper-scissors game played with a **flex-sensor glove**, against a computer that reads your hand **while it is
+still opening**: it recognises your move once your fingers have opened about 15 % of the way, and answers with the move that
+beats it before your fingers reach their final position.
 
-Lancement rapide sous Linux / macOS (crée `.venv` et installe les dépendances la première fois) :
+Built in one day at a hackathon (December 2026). The game interface is in French.
+
+## How it works
+
+```mermaid
+flowchart LR
+    G["Glove<br/>4 flex sensors + IMU"] -- "USB serial<br/>25 Hz" --> M["monitor.py<br/>calibration, orientation"]
+    M -- "ZeroMQ PUB<br/>JSON" --> J["pfc/jeu.py<br/>game rules"]
+    J -- "Server-Sent Events<br/>30 Hz" --> B["Browser<br/>three.js scene"]
+```
+
+**Recognising a hand.** Each finger gives a value between 0 (flat) and 1 (closed fist). A few seconds of each move
+were recorded with the glove (`donnees/`); the median of each finger gives a reference pose. A hand is classified as
+the nearest reference pose (root mean square distance), or as unknown when it is too far from all three.
+
+**Anticipating the move.** That is not enough to win: by the time a hand looks like paper, it is too late. So the game
+does not wait for the final shape:
+
+1. The player holds a fist to start the round. The game records *this player's* fist during the "1, 2, 3"
+   countdown, which makes the next step independent of how tightly each person closes their hand.
+2. After "JOUE !" ("play!"), it watches how far each finger has opened **relative to that fist**. As soon as the index
+   and middle fingers have opened by 0.15, the move has started:
+   * if the ring and little fingers have opened less than 55 % as much, it is **scissors**;
+   * otherwise it is **paper**.
+3. If the hand is still closed 0.6 s after "play!", it is **rock**.
+4. The computer's move is computed at that moment, but only sent to the browser once the player's move is locked in,
+   so the page never shows the answer early. Changing your move after the fact is detected and does not count.
+
+A second mode, *Au hasard*, makes the computer play randomly, for a fair game.
+
+**The rest.** A 3D scene in three.js shows both hands; yours follows the glove, including wrist orientation from the
+IMU. Making the "rock on" sign (🤘) starts a short concert: fire, spotlights, guitars, and music synthesised
+on the fly with the Web Audio API (no audio files).
+
+## Running it
+
+You need Python 3.9 or newer. With the glove plugged in over USB (on Linux, your user needs access to the serial port:
+group `dialout` on Debian/Ubuntu, `uucp` on Arch):
 
 ```
-./lancer.sh              # gant branché en USB
-./lancer.sh --simulate   # sans gant, avec des données inventées
+./lancer.sh              # creates .venv on first run, starts the glove monitor and the game
+./lancer.sh --simulate   # no glove: made-up sensor readings
 ```
 
-Le jeu s'ouvre dans le navigateur sur http://127.0.0.1:5052 (le moniteur du gant est sur http://127.0.0.1:5050).
-Calibre d'abord le gant dans la page du moniteur (voir « Calibrer » plus bas).
+The game opens at http://127.0.0.1:5052, the glove monitor at http://127.0.0.1:5050. Calibrate the glove once in the
+monitor page (hand flat → *Record flat hand*, fist → *Record fist*).
 
-Pour jouer : ferme le poing et garde-le fermé. Le compte « 1, 2, 3 » démarre, puis fais ton geste à « JOUE ».
+To play: close your fist and keep it closed, the countdown starts; make your move on "JOUE !".
 
-À la main, ou sous Windows, lance-les dans deux terminaux :
+Without the script (Windows, for instance):
 
 ```
+pip install -e .
 python monitor.py        # terminal 1
-python -m pfc            # terminal 2 : le jeu dans le navigateur
+python -m pfc            # terminal 2
 ```
 
-Autres outils, dans le terminal (le moniteur doit tourner) :
+Two terminal tools also show what the recognition sees: `python -m pfc.gestes` (live classification) and
+`python -m pfc.anticiper` (anticipation only).
 
-```
-python -m pfc.gestes       # affiche en direct le geste reconnu
-python -m pfc.anticiper    # secoue le poing, joue : il annonce ton geste dès son début
-```
+## Project layout
 
-| Fichier | Contenu |
+| Path | |
 |---|---|
-| `pfc/gestes.py` | reconnaissance des gestes : compare les doigts à des modèles tirés des enregistrements |
-| `pfc/jeu.py`, `pfc/jeu.html` | le jeu : règles, serveur web (Flask, flux SSE) et page 3D |
-| `pfc/anticiper.py` | version terminal de l'anticipation |
-| `donnees/pierre.jsonl`, `feuille.jsonl`, `ciseau.jsonl` | gestes de référence, enregistrés avec `example_record.py` |
-| `donnees/vers_pierre.jsonl`, `vers_feuille.jsonl` | enregistrements de manches complètes (poing, puis geste), utiles pour régler les seuils |
+| `pfc/gestes.py` | hand classification and the anticipation measures |
+| `pfc/jeu.py` | game rules (a small state machine) and the web server: Flask, Server-Sent Events |
+| `pfc/web/` | the game page: three.js scene, UI, procedural rock animation and sound |
+| `pfc/evaluer.py` | replays recorded games to measure how often and how early the move is guessed |
+| `donnees/` | reference recordings of each move |
+| `tests/` | full simulated rounds, and recognition of the real recordings |
+| `smart_glove/`, `monitor.py`, `firmware/`, `stl/`, `exemples/` | hackathon starter kit, see below and [`docs/gant.md`](docs/gant.md) |
 
-Les seuils (poing, ouverture, ciseau, délais) sont des constantes en haut de `pfc/gestes.py` et `pfc/jeu.py`.
-Si la reconnaissance marche mal avec un autre gant ou une autre main, réenregistre les trois gestes de référence :
-
-```
-python example_record.py donnees/pierre.jsonl 5
-```
-
----
-
-Ce qui suit est la documentation du gant, fournie avec le code de départ.
-
-Lire le gant intelligent depuis Python : quatre capteurs de flexion (index, majeur, annulaire, auriculaire) et une
-centrale inertielle (accéléromètre et gyroscope) sur le dos de la main, lus par un Arduino Uno branché en USB.
-
-| Dossier / fichier | Contenu |
-|---|---|
-| `stl/` | pièces à imprimer en TPU 95A, sans supports : `board_mount.stl` et `finger_unit_<doigt>.stl` (4 doigts) |
-| `firmware/smart_glove/` | firmware de l'Arduino Uno |
-| `smart_glove/` | paquet Python (moniteur, client, visualiseur de rejeu) |
-| `monitor.py` | lit le gant, l'affiche en 3D et publie ses données |
-| `replay_viewer.py` | affiche un enregistrement en 3D |
-| `example_read.py`, `example_record.py`, `example_replay.py` | exemples |
-
-## 1. Installation
-
-Téléversez le firmware sur l'Arduino Uno avec l'IDE Arduino : ouvrez `firmware/smart_glove/smart_glove.ino`,
-choisissez la carte « Arduino Uno », puis téléversez. Aucune bibliothèque n'est nécessaire.
-
-Installez les dépendances Python (Python 3.8 ou plus récent) :
+## Tests
 
 ```
-pip install -r requirements.txt
+pip install -e ".[dev]"
+pytest
+ruff check
 ```
 
-Sous Linux, votre utilisateur doit faire partie du groupe `dialout` pour ouvrir le port série
-(`sudo usermod -aG dialout $USER`, puis déconnectez-vous et reconnectez-vous).
+The tests play full rounds with poses taken from the real recordings: rock, paper and scissors guessed at the start
+of the move, a move made too early, the computer's answer staying hidden, random mode, the rock sign. They run on
+every push (GitHub Actions).
 
-## 2. Lancer le moniteur
-
-Branchez le gant, puis :
-
-```
-python monitor.py
-```
-
-Ouvrez http://127.0.0.1:5050 dans votre navigateur : la main 3D suit le gant. Laissez le moniteur tourner pendant
-que vous travaillez.
-
-Pas de gant sous la main ? `python monitor.py --simulate` invente des données, ce qui permet quand même d'écrire et
-de tester votre code.
-
-Un seul programme à la fois peut utiliser le port série : fermez d'abord le moniteur série de l'IDE Arduino.
-
-### Calibrer
-
-Dans la page web : tenez la main à plat et cliquez sur **Record flat hand**, puis fermez le poing et cliquez sur
-**Record fist**. La calibration est enregistrée dans `calibration.json` et rechargée au prochain lancement.
-
-**Zero heading** prend la direction actuelle de la main comme direction « avant » (la centrale inertielle n'a pas
-de boussole, cette direction dérive donc lentement).
-
-## 3. Lire les données depuis votre programme
-
-Pendant que `monitor.py` tourne :
-
-```python
-from smart_glove import GloveClient
-
-glove = GloveClient()
-
-while True:
-    state = glove.read()
-    print(state["flex"]["index"], state["quaternion"])
-```
-
-* `glove.read()` attend le message suivant et le renvoie. Vous recevez tous les messages, 25 par seconde.
-* `glove.latest()` renvoie le message le plus récent et saute les plus anciens. Utilisez-le si votre boucle tourne
-  moins de 25 fois par seconde (par exemple si elle trace une courbe ou pilote un robot).
-
-Voir `example_read.py`.
-
-## 4. Les données
-
-Le moniteur publie l'état du gant **à chaque mesure reçue du gant, soit 25 fois par seconde**, avec ZeroMQ (socket
-PUB sur `tcp://127.0.0.1:5556`), au format JSON. Si le gant n'envoie rien (débranché), rien n'est publié. Chaque
-message est un dictionnaire :
-
-| Clé | Exemple | Signification |
-|---|---|---|
-| `time` | `1797514528.588` | heure du message, en secondes (temps Unix) |
-| `flex` | `{"index": 0.02, "middle": 0.97, "ring": 1.05, "little": -0.03}` | doigts calibrés : **0 = main à plat, 1 = poing fermé**. Peut descendre un peu sous 0 ou dépasser 1 |
-| `flex_raw` | `{"index": 11242, ...}` | valeurs brutes des capteurs (points du convertisseur, 125 µV par point). Elles diminuent quand le doigt se plie |
-| `calibrated` | `true` | `false` tant que la main à plat et le poing n'ont pas été enregistrés tous les deux (des valeurs par défaut sont utilisées avant) |
-| `calibration` | `{"flat": {...}, "fist": {...}}` | valeurs brutes enregistrées pour la main à plat et pour le poing : `flex = (flex_raw - flat) / (fist - flat)` |
-| `accel` | `[0.01, -0.02, 0.99]` | accéléromètre, en g, dans les axes de la main |
-| `gyro` | `[0.5, -1.2, 0.0]` | gyroscope, en degrés par seconde, dans les axes de la main |
-| `quaternion` | `[0.99, 0.0, -0.14, 0.0]` | orientation de la main `[w, x, y, z]`, filtrée à partir de l'accéléromètre et du gyroscope |
-| `connected` | `true` | l'Arduino est connecté |
-| `message` | `"Connected to /dev/ttyACM0."` | état, en toutes lettres |
-| `devices` | `{"flex": true, "imu": true}` | quelles puces du gant répondent |
-| `rate` | `25` | nombre de mesures reçues du gant pendant la dernière seconde |
-| `samples` | `1234` | nombre total de mesures reçues du gant |
-
-Les noms des doigts dans les données : `index` (index), `middle` (majeur), `ring` (annulaire), `little`
-(auriculaire).
-
-**Axes de la main** : x pointe vers l'auriculaire, y vers le bout des doigts, z sort du dos de la main. Main à plat,
-paume vers le bas, `accel` vaut environ `[0, 0, 1]`.
-
-Le **quaternion** transforme les axes de la main en axes du monde (z vers le haut). Si vous préférez des angles :
-
-```python
-from smart_glove import euler_angles
-roll, pitch, yaw = euler_angles(state["quaternion"])    # en degrés
-```
-
-Le pouce n'a pas de capteur monté : il n'apparaît pas dans les données.
-
-## 5. Enregistrer et rejouer
-
-Enregistrer 10 secondes de données dans `recording.jsonl` (le moniteur doit tourner) :
+To measure the anticipation on real games, record a session while playing, then replay it:
 
 ```
-python example_record.py                     # 10 s dans recording.jsonl
-python example_record.py wave.jsonl 30       # 30 s dans wave.jsonl
+python exemples/example_record.py donnees/parties/partie1.jsonl 120
+python -m pfc.evaluer
 ```
 
-Le fichier contient un message par ligne, exactement tel qu'il a été publié. Pour le relire dans votre programme :
+## Credits
 
-```python
-from smart_glove import load_recording
-
-states = load_recording("recording.jsonl")    # une liste de messages
-print(states[0]["flex"])
-```
-
-Voir `example_replay.py`. Pour regarder un enregistrement en 3D (en boucle, avec lecture, pause et curseur de
-temps) :
-
-```
-python replay_viewer.py recording.jsonl
-```
-
-puis ouvrez http://127.0.0.1:5051. Il peut tourner en même temps que le moniteur.
-
-## Options
-
-```
-python monitor.py --port /dev/ttyACM0    # choisir le port série (COM3 sous Windows)
-python monitor.py --host 0.0.0.0         # rendre la page et les données accessibles aux autres ordinateurs
-python monitor.py --http-port 8000 --zmq-port 6000
-python monitor.py --imu-axes -y,x,z      # si la centrale inertielle est montée autrement (voir ci-dessous)
-```
-
-Depuis un autre ordinateur : `GloveClient(host="192.168.1.20")`.
-
-**Axes de la centrale inertielle** : main à plat, paume vers le bas, `accel` doit valoir environ `[0, 0, +1]` ;
-doigts vers le haut, `[0, +1, 0]` ; pouce vers le haut, `[-1, 0, 0]`. Sinon, `--imu-axes` indique quel axe de la
-centrale (avec son signe) est aligné avec chaque axe x, y, z de la main.
-
-## Firmware
-
-L'Uno lit deux convertisseurs ADS1115 (0x48 : index, majeur, annulaire, auriculaire ; 0x49 : pouce, non monté) et
-une centrale inertielle LSM6DSOX (0x6A) en I2C, et envoie des lignes de texte sur le port série USB à 115200 bauds,
-25 fois par seconde :
-
-```
-# smart_glove 1 rate=25 flex_uV_per_lsb=125 accel_ug_per_lsb=122 gyro_udps_per_lsb=70000
-S,1,1,1
-D,123456,20013,19987,20110,12790,12811,-52,113,8190,3,-7,1
-```
-
-* `#` : identité et échelle des valeurs brutes, envoyée au démarrage et dès que l'ordinateur envoie un octet.
-* `S,<0x48>,<0x49>,<imu>` : quelles puces répondent (1 ou 0).
-* `D,<ms>,<index>,<majeur>,<annulaire>,<auriculaire>,<pouce>,<ax>,<ay>,<az>,<gx>,<gy>,<gz>` : mesures brutes.
-
-Câblage : le câble Grove de la carte du gant sur un port I2C d'un shield Grove (interrupteur sur 5 V), ou bien SCL
-sur A5, SDA sur A4, 5V et GND.
+* Game (`pfc/`), recordings and tuning: **Arthur Puechberty** and **Amine Jebali**, during the hackathon.
+* Starter kit provided by the hackathon, by **Grégoire Passault**: the glove (hardware, STL parts, Arduino firmware),
+  the `smart_glove` Python library and glove monitor, and the 3D hand model. Its documentation is in
+  [`docs/gant.md`](docs/gant.md).

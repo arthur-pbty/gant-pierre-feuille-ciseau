@@ -1,87 +1,4 @@
-<!doctype html>
-<html lang="fr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pierre, feuille, ciseau</title>
-<link rel="stylesheet" href="/web/viewer.css">
-<style>
-:root { --panneau: 364px; }
-.scene { position: fixed; inset: 0 var(--panneau) 0 0; pointer-events: none; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr auto; padding: 22px 28px 13vh; }
-.joueur { display: flex; align-items: baseline; gap: 14px; font-size: 20px; font-weight: 600; }
-.joueur b { font-size: clamp(44px, 6vw, 76px); line-height: 1; font-variant-numeric: tabular-nums; }
-.joueur.ordi { justify-content: flex-end; }
-.geste { grid-row: 3; text-align: center; font-size: clamp(26px, 3.6vw, 46px); font-weight: 700; min-height: 1.3em; line-height: 1.3; }
-.gagne { color: #0d6c74; }
-.perdu { color: #8a969b; }
-#compte { position: absolute; left: 50%; top: 13%; transform: translateX(-50%); font-size: clamp(80px, 13vw, 170px); font-weight: 800; line-height: 1; color: #0d6c74; }
-#compte.joue { color: #c2185b; }
-#annonce { font-size: 17px; font-weight: 600; line-height: 1.35; min-height: 2.7em; margin: 2px 0 0; }
-#cri { position: absolute; inset: 62% 0 0; display: flex; align-items: center; justify-content: center; white-space: pre; font-size: clamp(34px, 7.4vw, 118px); font-weight: 900; letter-spacing: -.02em; color: #fff; -webkit-text-stroke: .16em var(--bord, #c2185b); paint-order: stroke fill; }
-#cri:empty { display: none; }
-#cri span { display: inline-block; animation: cri .34s ease-in-out infinite alternate, surgir .3s cubic-bezier(.2, 1.8, .4, 1) backwards; }
-@keyframes cri { from { translate: 0 -.16em; rotate: -5deg; } to { translate: 0 .16em; rotate: 5deg; } }
-@keyframes surgir { from { scale: 0; } }
-@media (prefers-reduced-motion: reduce) { #cri span { animation: none; } }
-.joueur, .geste { transition: color .4s; }
-body.nuit .joueur { color: #fff; }
-.fingers { grid-template-columns: 78px 1fr 44px; }
-button[aria-pressed=true] { background: #0d6c74; border-color: #0d6c74; color: #fff; }
-button:focus-visible { outline: 2px solid #c2185b; outline-offset: 2px; }
-.bilan { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 13px; }
-.bilan dt { color: #5b676d; } .bilan dd { margin: 0; text-align: right; font-family: ui-monospace, Menlo, monospace; }
-@media (max-width: 820px) {
-  :root { --panneau: 0px; }
-  .scene { bottom: 46%; padding: 12px 16px; }
-  #compte { top: 4%; font-size: 48px; }
-  .panel { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; max-height: 44%; }
-}
-</style>
-</head>
-<body>
-<canvas id="view"></canvas>
-
-<div class="scene">
-  <div class="joueur"><b id="pts-toi">0</b><span>Toi</span></div>
-  <div class="joueur ordi"><span>Ordinateur</span><b id="pts-ordi">0</b></div>
-  <div class="geste" id="geste-toi"></div>
-  <div class="geste" id="geste-ordi"></div>
-  <div id="compte"></div>
-  <div id="cri"></div>
-</div>
-
-<section class="panel">
-  <div class="head"><span class="dot" id="dot"></span><h1>Pierre, feuille, ciseau</h1><span class="num" id="rate"></span></div>
-  <p id="annonce" aria-live="polite">Connexion…</p>
-  <p class="msg" id="detail"></p>
-
-  <h2>L'ordinateur joue</h2>
-  <div class="buttons">
-    <button type="button" id="triche">Il anticipe</button>
-    <button type="button" id="honnete">Au hasard</button>
-  </div>
-
-  <h2>Doigts <small>0 = à plat, 1 = poing</small></h2>
-  <div class="fingers" id="fingers"></div>
-
-  <h2>Partie</h2>
-  <dl class="bilan">
-    <dt>Manches jouées</dt><dd id="manches">0</dd>
-    <dt>Égalités</dt><dd id="egalites">0</dd>
-    <dt>Gestes devinés</dt><dd id="devines">0</dd>
-    <dt>Doigts d'honneur</dt><dd id="honneurs">0</dd>
-    <dt>Coups de feu</dt><dd id="tirs">0</dd>
-    <dt>Concerts de rock</dt><dd id="rocks">0</dd>
-  </dl>
-  <div class="buttons"><button type="button" id="zero">Score à zéro</button><button type="button" id="son" aria-pressed="false">Activer le son</button></div>
-
-  <label><input type="checkbox" id="suivre" checked> La main suit les mouvements du poignet</label>
-</section>
-
-<script src="/web/lib/three.min.js"></script>
-<script src="/web/lib/OrbitControls.js"></script>
-<script src="/web/glove_model.js"></script>
-<script>
+// Page du jeu : scene 3D (three.js), panneau, animation rock et son. L'etat arrive du serveur par /flux (SSE).
 (function () {
   "use strict";
   const M = window.GLOVE_MODEL;
@@ -148,72 +65,13 @@ button:focus-visible { outline: 2px solid #c2185b; outline-offset: 2px; }
   }
   const toi = creerMain(true), ordi = creerMain(false);
 
-  // ---------- explosion du doigt d'honneur
-  const boum = (() => {
-    const groupe = new THREE.Group(); groupe.visible = false; scene.add(groupe);
-    const boule = new THREE.SphereGeometry(1, 24, 16), bloc = new THREE.TetrahedronGeometry(1);
-    const mat = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o === undefined ? 1 : o });
-    const ajoute = (geo, m) => { const x = new THREE.Mesh(geo, m); groupe.add(x); return x; };
-    const eclair = ajoute(boule, mat(0xfff3c4)), FEU = [0xffd23f, 0xff8c1a, 0xe8401c, 0xc2185b];
-    const onde = ajoute(new THREE.RingGeometry(0.86, 1, 64), new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, side: THREE.DoubleSide }));
-    onde.rotation.x = -Math.PI / 2;
-    const alea = (a, b) => a + Math.random() * (b - a);
-    const flammes = Array.from({ length: 46 }, (_, i) => ajoute(boule, mat(FEU[i % 4])));
-    const fumee = Array.from({ length: 26 }, () => ajoute(boule, mat(0x4a5358)));
-    const debris = Array.from({ length: 70 }, (_, i) => ajoute(bloc, mat(i % 3 ? FEU[i % 4] : 0x2a2a2e)));
-    const suie = new THREE.Color(0x23282b);
-    let depart = null, victime = null;
-    const direction = () => new THREE.Vector3(alea(-1, 1), alea(-0.25, 1), alea(-1, 1)).normalize();
-    return {
-      lancer(t, main) {
-        depart = t; victime = main; groupe.visible = true; groupe.position.set(main === ordi ? ECART : -ECART, 0, 0);
-        for (const f of flammes) f.userData = { d: direction().multiplyScalar(alea(60, 190)), r: alea(22, 60), vie: alea(0.5, 1.1) };
-        for (const f of fumee) f.userData = { d: direction().multiplyScalar(alea(60, 170)), r: alea(30, 70), vie: alea(1.6, 3) };
-        for (const f of debris) f.userData = { v: direction().multiplyScalar(alea(250, 780)), r: alea(5, 15), s: alea(4, 16) };
-      },
-      actif: () => depart !== null,
-      fin() {
-        depart = null; groupe.visible = false;
-      },
-      image(t) {
-        const s = (t - depart) / 1000, sort = (x) => 1 - Math.pow(1 - Math.min(1, x), 3);
-        eclair.visible = s < 0.35 && !calme; eclair.scale.setScalar(30 + 520 * sort(s / 0.35)); eclair.material.opacity = Math.max(0, 0.85 - s / 0.4);
-        onde.visible = s < 1.1; onde.position.y = -125; onde.scale.setScalar(30 + 900 * sort(s / 1.1)); onde.material.opacity = Math.max(0, 1 - s / 1.1);
-        for (const f of flammes) { const u = f.userData, k = s / u.vie; f.visible = k < 1; f.position.copy(u.d).multiplyScalar(sort(k * 1.6)); f.scale.setScalar(Math.max(0.01, u.r * (1 - k * k))); }
-        for (const f of fumee) { const u = f.userData, k = (s - 0.15) / u.vie; f.visible = k > 0 && k < 1; f.position.copy(u.d).multiplyScalar(sort(k * 2)); f.position.y += 150 * Math.max(0, k); f.scale.setScalar(Math.max(0.01, u.r * (0.5 + k))); f.material.opacity = 0.55 * Math.max(0, 1 - k); }
-        for (const f of debris) { const u = f.userData; f.visible = s < 2.4; f.position.copy(u.v).multiplyScalar(s); f.position.y = Math.max(-120, f.position.y - 420 * s * s); f.rotation.set(u.s * s, u.s * s * 0.7, 0); f.scale.setScalar(u.r); f.material.opacity = Math.min(1, Math.max(0, 2.4 - s)); }
-
-        // la victime s'envole en tournant, retombe, rebondit et reste par terre, noircie
-        const sol = -70, g = 1500, V = 1500, T1 = 2.045;                  // T1 : retour au sol
-        let y, tour = 0, aplati = 1;
-        if (s < T1) { y = V * s - g * s * s / 2; tour = s / T1; if (calme) y = Math.min(y, 120); }
-        else {
-          const a = s - T1, rebonds = [[430, 0.573], [190, 0.253]]; let reste = a; y = sol; tour = 1;
-          for (const [v, d] of rebonds) { if (reste >= 0 && reste < d) y = sol + v * reste - g * reste * reste / 2; reste -= d; }
-          aplati = 1 - 0.45 * Math.exp(-a * 9) * Math.abs(Math.cos(a * 22));
-        }
-        const cote = victime === ordi ? 1 : -1;
-        victime.place.position.set(cote * ECART, y, 0);
-        victime.place.rotation.set(calme ? 0 : tour * Math.PI * 6, cote * Math.PI / 2, calme ? 0 : tour * Math.PI * 4 + (s > T1 ? 0.12 * Math.sin(s * 9) * Math.exp(T1 - s) : 0));
-        victime.place.scale.set(-cote, aplati, 1);
-        for (const m of victime.matieres) m.color.copy(m.userData.origine).lerp(suie, Math.min(1, s * 5));
-        victime.plier(s < T1 ? [0, 1, 2, 3].map((i) => 0.3 + 0.3 * Math.sin(s * 30 + i * 1.7)) : [0.15, 0.1, 0.2, 0.15], 0.6);
-        if (victime === ordi) toi.place.scale.setScalar(1 + 0.4 * Math.max(0, Math.min(1, s * 4, (4.8 - s) * 3)));
-        return calme ? 0 : 26 * Math.exp(-s * 2.6);                       // force de la secousse
-      },
-    };
-  })();
-
-  // ---------- objets des autres animations
-  const uni = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o === undefined ? 1 : o, side: THREE.DoubleSide });
+  // ---------- animation rock : outils
   const objet = (geo, matiere, parent) => { const x = new THREE.Mesh(geo, matiere); (parent || scene).add(x); return x; };
   const cran = (x) => Math.min(1, Math.max(0, x));
   const ressort = (x) => x <= 0 ? 0 : x >= 1 ? 1 : 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2);
   function ranger() {                                                  // tout remettre en place apres une animation
-    boum.fin(); bouclier.visible = balle.visible = eclat.visible = arme.visible = drapeau.visible = flamme.visible = false;
     for (const [m, cote] of [[toi, -1], [ordi, 1]]) {
       m.place.position.set(cote * ECART, 0, 0); m.place.rotation.set(0, cote * Math.PI / 2, 0); m.place.scale.set(-cote, 1, 1);
-      for (const x of m.matieres) x.color.copy(x.userData.origine);
     }
     $("cri").replaceChildren(); concert.visible = false; eclairer(0);
   }
@@ -222,33 +80,8 @@ button:focus-visible { outline: 2px solid #c2185b; outline-offset: 2px; }
     $("cri").replaceChildren(...[...mot].map((c, i) => { const s = document.createElement("span"); s.textContent = c; s.style.animationDelay = `${i * -0.07}s, ${0.04 + i * 0.04}s`; return s; }));
   }
 
-  // contre : le coup part de ton majeur, le bouclier de l'ordinateur te le renvoie
-  const bouclier = new THREE.Group(); scene.add(bouclier);
-  bouclier.position.set(10, 0, 0); bouclier.rotation.set(-0.35, -0.9, 0); bouclier.visible = false;
-  const paroi = objet(new THREE.CircleGeometry(120, 6), uni(0x18a0ac, 0.4), bouclier);
-  objet(new THREE.RingGeometry(112, 126, 6), uni(0x0d6c74), bouclier).position.z = 2;
-  for (const t of [0.34, 0.67]) objet(new THREE.RingGeometry(120 * t - 3, 120 * t + 3, 6), uni(0x0d6c74, 0.7), bouclier).position.z = 2;
-  const balle = objet(new THREE.SphereGeometry(1, 20, 14), uni(0xc2185b));
-  const coeur = objet(new THREE.SphereGeometry(0.6, 16, 12), uni(0xffffff), balle);
-  coeur.position.set(0, 0.35, 0.5);
-  const etoile = (n, r1, r2) => { const f = new THREE.Shape(); for (let i = 0; i < 2 * n; i++) { const a = i * Math.PI / n, r = i % 2 ? r2 : r1; f[i ? "lineTo" : "moveTo"](r * Math.cos(a), r * Math.sin(a)); } return new THREE.ShapeGeometry(f); };
-  const eclat = objet(etoile(9, 1, 0.5), uni(0xffd23f));
+  const bois = new THREE.MeshStandardMaterial({ color: 0x8a4b22, roughness: 0.8 });
 
-  // pistolet : ton index devient un canon
-  const arme = new THREE.Group(); toi.base.add(arme);
-  arme.position.set(-38, 22, -8); arme.rotation.z = Math.atan2(0.2733, 0.9619);
-  const acier = new THREE.MeshStandardMaterial({ color: 0x2f383d, roughness: 0.45 }), bois = new THREE.MeshStandardMaterial({ color: 0x8a4b22, roughness: 0.8 });
-  objet(new THREE.CylinderGeometry(15, 15, 105, 24), acier, arme).position.set(0, 78, 2);
-  objet(new THREE.CylinderGeometry(19, 19, 12, 24), acier, arme).position.set(0, 128, 2);
-  const barillet = objet(new THREE.CylinderGeometry(27, 27, 46, 8), new THREE.MeshStandardMaterial({ color: 0x55636a, roughness: 0.4 }), arme); barillet.position.set(0, 18, 4);
-  objet(new THREE.BoxGeometry(5, 14, 12), acier, arme).position.set(0, 126, 24);
-  objet(new THREE.BoxGeometry(22, 40, 14), bois, arme).position.set(0, -22, 12);
-  const bouche = new THREE.Object3D(); bouche.position.set(0, 140, 2); arme.add(bouche);
-  const flamme = objet(etoile(8, 1, 0.42), uni(0xff8c1a)); objet(etoile(8, 0.55, 0.25), uni(0xfff3c4), flamme).position.z = 1;
-  const drapeau = new THREE.Group(); scene.add(drapeau); drapeau.position.set(ECART - 20, -70, 70);
-  objet(new THREE.CylinderGeometry(4, 4, 215, 8), bois, drapeau).position.y = 107;
-  const tissu = objet(new THREE.PlaneGeometry(110, 70, 12, 1), uni(0xffffff), drapeau), ourlet = objet(new THREE.PlaneGeometry(120, 80, 12, 1), uni(0x1b2327), drapeau);
-  tissu.position.set(60, 172, 2); ourlet.position.set(60, 172, -2);
   // concert de rock : nuit, flammes, projecteurs et guitares
   const concert = new THREE.Group(); scene.add(concert); concert.visible = false;
   const JOUR = new THREE.Color(0xe9edee), NUIT = new THREE.Color(0x140d18);
@@ -292,76 +125,8 @@ button:focus-visible { outline: 2px solid #c2185b; outline-offset: 2px; }
   }
   const guitares = [guitare(0xd81b3c, false), guitare(0xffb300, true)];
   const pluie = Array.from({ length: 8 }, (_, i) => { const g = guitares[i % 2].clone(); concert.add(g); g.userData = { x: -420 + i * 120, z: -150 + (i * 67) % 130, d: (i * 0.37) % 1, v: 0.24 + (i % 3) * 0.05, s: i % 2 ? 2.4 : -2 }; return g; });
-  ranger_initial();
-  function ranger_initial() { for (const x of [balle, eclat, arme, drapeau, flamme]) x.visible = false; }
-
-  const CORNES = [0, 1, 1, 0], HAUT_DOIGT = [1, 0, 1, 1], NON = [0, 1, 1, 1];
-  const effets = {
-    explosion: {
-      debut(t) { boum.lancer(t, ordi); ecrire("AH OEEEEEEEE !", "#c2185b"); },
-      image(s, t) { return boum.image(t); },
-    },
-    contre: {
-      debut() { this.renvoye = this.touche = false; },
-      image(s, t) {
-        const A = -ECART + 110, B = -2, ALLER = 0.5, RETOUR = 1.35, FIN = 1.75;
-        if (s < FIN) toi.plier(HAUT_DOIGT, 0.6);
-        // le coup : aller, arret sur le bouclier qui gonfle, retour en plus gros
-        balle.visible = s < FIN;
-        const k = s < ALLER ? Math.pow(s / ALLER, 1.4) : s < RETOUR ? 1 : 1 - Math.pow(cran((s - RETOUR) / (FIN - RETOUR)), 1.6);
-        const tremble = s > ALLER && s < RETOUR && !calme ? 5 * Math.sin(s * 95) : 0;
-        balle.position.set(A + (B - A) * k, 10 + 45 * Math.sin(Math.PI * k) + tremble, 20);
-        balle.scale.setScalar(s < ALLER ? 8 + 14 * cran(s * 5) : 22 + 26 * cran((s - ALLER) / (RETOUR - ALLER)));
-        balle.material.color.setHex(s < ALLER + 0.15 ? 0xc2185b : 0x18a0ac);
-        bouclier.visible = s > 0.22 && s < 2.3;
-        bouclier.scale.setScalar(Math.max(0.01, ressort((s - 0.22) / 0.25) * (1 - cran((s - 2.05) / 0.25))));
-        paroi.material.opacity = 0.35 + 0.5 * (s > ALLER ? Math.exp(-(s - ALLER) * 5) : 0) + (s > RETOUR ? 0.4 * Math.exp(-(s - RETOUR) * 6) : 0);
-        eclat.visible = s > ALLER && s < ALLER + 0.3; eclat.position.set(0, 12, 60); eclat.lookAt(camera.position);
-        eclat.scale.setScalar(Math.max(0.01, 90 * Math.sin(Math.PI * cran((s - ALLER) / 0.3))));
-        if (s > ALLER && !this.renvoye) { this.renvoye = true; ecrire("CONTRÉ !", "#0d6c74"); }
-        if (s > FIN && !this.touche) { this.touche = true; boum.lancer(t, toi); }
-        // l'ordinateur encaisse, puis fait « non, non » de l'index
-        if (s < 1.9) { ordi.plier(POSES.FEUILLE, 0.5); ordi.place.position.x = ECART + (s > ALLER ? 22 * Math.exp(-(s - ALLER) * 5) : 0); }
-        else {
-          ordi.plier(NON, 0.4);
-          const u = cran((s - 1.9) * 3) * (1 - cran((s - 5.3) * 3));
-          ordi.place.rotation.set(0, Math.PI / 2 + (calme ? 0 : 0.42 * u * Math.sin((s - 1.9) * 8)), 0.35 * u);
-          ordi.place.scale.set(-1 - 0.25 * u, 1 + 0.25 * u, 1 + 0.25 * u);
-        }
-        return s > FIN ? boum.image(t) : s > ALLER && s < ALLER + 0.3 ? 10 : 0;
-      },
-    },
-    pistolet: {
-      debut() { ecrire("PAN !", "#1b2327"); $("cri").style.visibility = "hidden"; this.muni = null; },
-      image(s) {
-        const TIR = 0.35, VOL = 0.16, c = s - TIR, i = c - VOL;
-        arme.visible = s < 3; arme.scale.setScalar(Math.max(0.01, ressort(s / 0.22) * (1 - cran((s - 2.8) / 0.2))));
-        barillet.rotation.y = c > 0 ? Math.PI / 3 * ressort(c / 0.3) : 0;
-        toi.plier(NON, 0.6);
-        const recul = c > 0 ? Math.exp(-c * 5) * cran(c * 30) : 0;
-        toi.place.position.x = -ECART - 45 * recul; toi.place.rotation.z = 0.55 * recul;
-        if (c > 0) $("cri").style.visibility = "visible";
-        const m = bouche.getWorldPosition(new THREE.Vector3());
-        if (c > 0 && !this.muni) this.muni = m.clone();
-        flamme.visible = c > 0 && c < 0.16; flamme.position.copy(m); flamme.lookAt(camera.position); flamme.scale.setScalar(95 * (1 - cran(c / 0.2)) + 20);
-        balle.visible = c > 0 && i < 0;
-        if (balle.visible) { balle.position.copy(this.muni).lerp(new THREE.Vector3(ECART - 70, 0, 0), c / VOL); balle.scale.set(22, 9, 9); balle.material.color.setHex(0xffb300); }
-        eclat.visible = i > 0 && i < 0.28; eclat.position.set(ECART - 75, 10, 50); eclat.lookAt(camera.position);
-        eclat.scale.setScalar(Math.max(0.01, 110 * Math.sin(Math.PI * cran(i / 0.28))));
-        // touche : la main recule, bascule sur le dos, puis sort le drapeau blanc
-        if (i > 0) {
-          const k = 1 - Math.pow(1 - cran(i / 0.55), 2), retour = cran((s - 2.9) / 0.3), v = k * (1 - retour);
-          ordi.place.position.set(ECART + 45 * v, 90 * Math.sin(Math.PI * cran(i / 0.55)) - 60 * v, 0);
-          ordi.place.rotation.set((calme ? 1 : 3) * Math.PI * v, Math.PI / 2, 0);
-          ordi.plier(POSES.FEUILLE, 0.4);
-        } else ordi.plier(s > 0.15 ? POSES.FEUILLE : POSES.PIERRE, 0.4);
-        const d = (s - 1.35) / 0.3; drapeau.visible = d > 0 && s < 3.05;
-        drapeau.scale.setScalar(Math.max(0.01, ressort(d) * (1 - cran((s - 2.85) / 0.2)))); drapeau.rotation.z = calme ? 0 : 0.22 * Math.sin(s * 9);
-        for (const x of [tissu, ourlet]) { const p = x.geometry.attributes.position; for (let n = 0; n < p.count; n++) p.setZ(n, 7 * Math.sin(p.getX(n) * 0.07 - s * 12)); p.needsUpdate = true; }
-        return calme ? 0 : 20 * recul;
-      },
-    },
-  };
+  const CORNES = [0, 1, 1, 0];                                          // le signe rock
+  const effets = {};
   effets.rock = {
     debut() { ecrire("ROCK'N'ROLL !", "#c62828"); concert.visible = true; },
     image(s) {
@@ -397,7 +162,7 @@ button:focus-visible { outline: 2px solid #c2185b; outline-offset: 2px; }
   };
   let effet = null, effetDebut = 0, effetNumero = 0;
 
-  // ---------- son : fabrique ici, sans fichier (une explosion et une foule qui crie « ah ouééé »)
+  // ---------- son : fabrique ici, sans fichier (un riff de guitare, une batterie et une foule qui crie)
   let audio = null, sonActif = false;
   function crier(ctx, sortie, quand) {
     const t0 = quand, sol = ctx.createGain(); sol.gain.value = 1.3; sol.connect(sortie);
@@ -421,37 +186,11 @@ button:focus-visible { outline: 2px solid #c2185b; outline-offset: 2px; }
       o.start(d); vib.start(d); o.stop(d + 3.05); vib.stop(d + 3.05);
     }
   }
-  function exploser(ctx, sortie, t0) {
-    const n = ctx.sampleRate * 2, tampon = ctx.createBuffer(1, n, ctx.sampleRate), x = tampon.getChannelData(0);
-    for (let i = 0; i < n; i++) x[i] = Math.random() * 2 - 1;
-    const bruit = ctx.createBufferSource(), filtre = ctx.createBiquadFilter(), v = ctx.createGain();
-    bruit.buffer = tampon; filtre.type = "lowpass";
-    filtre.frequency.setValueAtTime(5000, t0); filtre.frequency.exponentialRampToValueAtTime(90, t0 + 1.6);
-    v.gain.setValueAtTime(0.9, t0); v.gain.exponentialRampToValueAtTime(0.001, t0 + 1.9);
-    bruit.connect(filtre); filtre.connect(v); v.connect(sortie); bruit.start(t0);
-    const grave = ctx.createOscillator(), w = ctx.createGain();
-    grave.frequency.setValueAtTime(130, t0); grave.frequency.exponentialRampToValueAtTime(28, t0 + 0.9);
-    w.gain.setValueAtTime(0.9, t0); w.gain.exponentialRampToValueAtTime(0.001, t0 + 1.1);
-    grave.connect(w); w.connect(sortie); grave.start(t0); grave.stop(t0 + 1.2);
-  }
   function bande(ctx, t0, nom) {
     const limite = ctx.createDynamicsCompressor(), volume = ctx.createGain();
     limite.threshold.value = -12; limite.ratio.value = 12; volume.gain.value = 0.62;
     limite.connect(volume); volume.connect(ctx.destination);
-    if (nom === "explosion") { exploser(ctx, limite, t0); crier(ctx, limite, t0 + 0.3); }
-    else if (nom === "contre") {
-      note(ctx, limite, t0, "sawtooth", 300, 900, 0.5, 0.18);                          // le coup part
-      for (const f of [1320, 1980, 2830]) note(ctx, limite, t0 + 0.5, "sine", f, f * 0.985, 0.9, 0.22);   // ting sur le bouclier
-      note(ctx, limite, t0 + 0.6, "triangle", 90, 520, 0.75, 0.35);                    // il se charge
-      note(ctx, limite, t0 + 1.35, "sawtooth", 900, 250, 0.4, 0.2);                    // et revient
-      exploser(ctx, limite, t0 + 1.75);
-      [[311, 0.32], [294, 0.32], [277, 0.32], [262, 1.1]].reduce((t, [f, d], i) => { trombone(ctx, limite, t, f, d, i === 3); return t + d + 0.04; }, t0 + 3);
-    } else if (nom === "rock") concerter(ctx, limite, t0);
-    else {
-      claquer(ctx, limite, t0 + 0.35);
-      note(ctx, limite, t0 + 0.53, "sine", 2600, 700, 0.5, 0.12);                      // ricochet
-      note(ctx, limite, t0 + 1.35, "triangle", 420, 840, 0.14, 0.25);                  // le drapeau sort
-    }
+    if (nom === "rock") concerter(ctx, limite, t0);
   }
   function concerter(ctx, sortie, t0) {                                                // riff original, batterie, puis la foule
     const C = 0.2, courbe = new Float32Array(1024); for (let i = 0; i < 1024; i++) courbe[i] = Math.tanh((i / 512 - 1) * 9);
@@ -486,21 +225,6 @@ button:focus-visible { outline: 2px solid #c2185b; outline-offset: 2px; }
     v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(force, t + 0.01); v.gain.exponentialRampToValueAtTime(0.001, t + duree);
     o.connect(v); v.connect(sortie); o.start(t); o.stop(t + duree + 0.02);
   }
-  function trombone(ctx, sortie, t, f, duree, finale) {                                // « wah wah wah waaah »
-    const o = ctx.createOscillator(), w = ctx.createBiquadFilter(), v = ctx.createGain(), vib = ctx.createOscillator(), p = ctx.createGain();
-    o.type = "sawtooth"; o.frequency.setValueAtTime(f, t); if (finale) o.frequency.linearRampToValueAtTime(f * 0.9, t + duree);
-    vib.frequency.value = 6; p.gain.value = finale ? f * 0.03 : 0; vib.connect(p); p.connect(o.frequency);
-    w.type = "lowpass"; w.Q.value = 4; w.frequency.setValueAtTime(350, t); w.frequency.linearRampToValueAtTime(1500, t + duree * 0.4); w.frequency.linearRampToValueAtTime(400, t + duree);
-    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(0.4, t + 0.04); v.gain.setValueAtTime(0.4, t + duree * 0.75); v.gain.linearRampToValueAtTime(0, t + duree);
-    o.connect(w); w.connect(v); v.connect(sortie); o.start(t); vib.start(t); o.stop(t + duree + 0.02); vib.stop(t + duree + 0.02);
-  }
-  function claquer(ctx, sortie, t) {                                                   // coup de feu : sec et court
-    const n = Math.round(ctx.sampleRate * 0.5), tampon = ctx.createBuffer(1, n, ctx.sampleRate), x = tampon.getChannelData(0);
-    for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * Math.exp(-i / ctx.sampleRate * 16);
-    const b = ctx.createBufferSource(), v = ctx.createGain(); b.buffer = tampon; v.gain.value = 1.2; b.connect(v); v.connect(sortie); b.start(t);
-    note(ctx, sortie, t, "sine", 190, 45, 0.22, 1);
-  }
-  window.__bande = bande;
 
   camera.position.set(0, 560, 640);
   const controls = new THREE.OrbitControls(camera, renderer.domElement);
@@ -564,7 +288,7 @@ button:focus-visible { outline: 2px solid #c2185b; outline-offset: 2px; }
     if (!e.connecte) { annonce = "Pas de données du gant"; detail = "Lance python monitor.py dans un autre terminal et vérifie que le gant est branché."; }
     else if (e.phase === "attente") { annonce = "Ferme le poing pour lancer la manche."; detail = "Fais ton geste sur « JOUE » et garde-le un instant."; }
     else if (e.phase === "effet") {
-      annonce = { explosion: "L'ordinateur l'a mal pris.", contre: "Il l'a vu venir : retour à l'envoyeur !", pistolet: "L'ordinateur se rend.", rock: "Concert surprise !" }[e.effet];
+      annonce = { rock: "Concert surprise !" }[e.effet];
       detail = "Le score ne bouge pas.";
     }
     else if (compte) annonce = e.temps === 4 ? "Fais ton geste !" : "Garde le poing fermé…";
@@ -578,13 +302,13 @@ button:focus-visible { outline: 2px solid #c2185b; outline-offset: 2px; }
     $("dot").className = "dot" + (e.connecte ? " live" : "");
     texte("rate", e.connecte && e.gant && e.gant.rate ? e.gant.rate + " Hz" : "");
     e.main.forEach((v, i) => { lignes[i].plein.style.width = v * 100 + "%"; lignes[i].valeur.textContent = v.toFixed(2); });
-    texte("manches", e.manches); texte("egalites", e.score.egalite); texte("honneurs", e.honneurs); texte("tirs", e.tirs); texte("rocks", e.rocks); texte("devines", `${e.devines} sur ${e.manches}`);
+    texte("manches", e.manches); texte("egalites", e.score.egalite); texte("rocks", e.rocks); texte("devines", `${e.devines} sur ${e.manches}`);
     for (const m of ["triche", "honnete"]) $(m).setAttribute("aria-pressed", e.mode === m);
   }
 
   (function image(t) {
     if (e) {
-      if (!effet || e.effet === "explosion") toi.plier(e.main, 0.6);
+      if (!effet) toi.plier(e.main, 0.6);
       toi.base.quaternion.slerp($("suivre").checked && e.connecte ? cap.clone().multiply(q) : neutre, 0.6);
     }
     let secousse = 0;
@@ -604,7 +328,7 @@ button:focus-visible { outline: 2px solid #c2185b; outline-offset: 2px; }
 
   const flux = new EventSource("/flux");
   flux.onmessage = (m) => { e = JSON.parse(m.data); afficher(); };
-  flux.onerror = () => { $("dot").className = "dot"; texte("annonce", "Le jeu est arrêté."); texte("detail", "Relance python jeu.py : la page se reconnectera toute seule."); };
+  flux.onerror = () => { $("dot").className = "dot"; texte("annonce", "Le jeu est arrêté."); texte("detail", "Relance python -m pfc : la page se reconnectera toute seule."); };
   for (const m of ["triche", "honnete"]) $(m).addEventListener("click", () => fetch("/mode/" + m, { method: "POST" }));
   $("zero").addEventListener("click", () => fetch("/zero", { method: "POST" }));
   $("son").addEventListener("click", () => {                    // un navigateur n'autorise le son qu'apres un clic
@@ -613,8 +337,4 @@ button:focus-visible { outline: 2px solid #c2185b; outline-offset: 2px; }
     sonActif = !sonActif;
     $("son").textContent = sonActif ? "Son activé" : "Activer le son"; $("son").setAttribute("aria-pressed", sonActif);
   });
-  window.__etat = () => e;
 })();
-</script>
-</body>
-</html>

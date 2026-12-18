@@ -71,7 +71,7 @@ def main():
         if resultat[0] == "pret":
             print("\nJe te regarde...", flush=True)
         elif resultat[0] == "prevu":
-            print("Tu vas faire %s, je joue %s !" % (resultat[1], BAT[resultat[1]]), flush=True)
+            print(f"Tu vas faire {resultat[1]}, je joue {BAT[resultat[1]]} !", flush=True)
         else:
             _, devine, vrai = resultat
             if vrai == "?":
@@ -79,8 +79,8 @@ def main():
                 continue
             total += 1
             bons += devine == vrai
-            print("Ton geste : %s -> %s   (%d sur %d)"
-                  % (vrai, "devine" if devine == vrai else "rate", bons, total), flush=True)
+            resultat = "devine" if devine == vrai else "rate"
+            print(f"Ton geste : {vrai} -> {resultat}   ({bons} sur {total})", flush=True)
 
 
 if __name__ == "__main__":

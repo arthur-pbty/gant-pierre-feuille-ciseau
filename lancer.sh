@@ -7,12 +7,12 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-if [ ! -x .venv/bin/python ]; then
-    echo "Creation de l'environnement Python (.venv)..."
-    python3 -m venv .venv
-    .venv/bin/pip install --quiet -r requirements.txt
-fi
 PY=.venv/bin/python
+if ! "$PY" -c "import pfc, flask, zmq, serial" 2>/dev/null; then
+    echo "Installation dans .venv (une seule fois)..."
+    [ -x "$PY" ] || python3 -m venv .venv
+    "$PY" -m pip install --quiet -e .
+fi
 
 "$PY" monitor.py "$@" &
 MONITEUR=$!

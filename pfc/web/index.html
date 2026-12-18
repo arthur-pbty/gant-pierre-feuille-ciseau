@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pierre, feuille, ciseau</title>
+<link rel="stylesheet" href="/web/viewer.css">
+<link rel="stylesheet" href="/static/jeu.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div class="scene">
+  <div class="joueur"><b id="pts-toi">0</b><span>Toi</span></div>
+  <div class="joueur ordi"><span>Ordinateur</span><b id="pts-ordi">0</b></div>
+  <div class="geste" id="geste-toi"></div>
+  <div class="geste" id="geste-ordi"></div>
+  <div id="compte"></div>
+  <div id="cri"></div>
+</div>
+
+<section class="panel">
+  <div class="head"><span class="dot" id="dot"></span><h1>Pierre, feuille, ciseau</h1><span class="num" id="rate"></span></div>
+  <p id="annonce" aria-live="polite">Connexion…</p>
+  <p class="msg" id="detail"></p>
+
+  <h2>L'ordinateur joue</h2>
+  <div class="buttons">
+    <button type="button" id="triche">Il anticipe</button>
+    <button type="button" id="honnete">Au hasard</button>
+  </div>
+
+  <h2>Doigts <small>0 = à plat, 1 = poing</small></h2>
+  <div class="fingers" id="fingers"></div>
+
+  <h2>Partie</h2>
+  <dl class="bilan">
+    <dt>Manches jouées</dt><dd id="manches">0</dd>
+    <dt>Égalités</dt><dd id="egalites">0</dd>
+    <dt>Gestes devinés</dt><dd id="devines">0</dd>
+    <dt>Concerts de rock</dt><dd id="rocks">0</dd>
+  </dl>
+  <div class="buttons"><button type="button" id="zero">Score à zéro</button><button type="button" id="son" aria-pressed="false">Activer le son</button></div>
+
+  <label><input type="checkbox" id="suivre" checked> La main suit les mouvements du poignet</label>
+</section>
+
+<script src="/web/lib/three.min.js"></script>
+<script src="/web/lib/OrbitControls.js"></script>
+<script src="/web/glove_model.js"></script>
+<script src="/static/jeu.js"></script>
+</body>
+</html>

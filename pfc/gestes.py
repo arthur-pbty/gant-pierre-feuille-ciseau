@@ -74,8 +74,9 @@ def main():
         candidat = geste
         if compte >= STABLE and geste != affiche:
             affiche = geste
-            print("%-8s  index %.2f  majeur %.2f  annulaire %.2f  auriculaire %.2f"
-                  % (geste, *position), flush=True)
+            index, majeur, annulaire, auriculaire = position
+            print(f"{geste:8s}  index {index:.2f}  majeur {majeur:.2f}  annulaire {annulaire:.2f}  "
+                  f"auriculaire {auriculaire:.2f}", flush=True)
 
 
 if __name__ == "__main__":
